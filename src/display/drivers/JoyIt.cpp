@@ -41,10 +41,9 @@ void JoyIt::refreshLoop() {
     while ( this->_running ) {
         {
             std::lock_guard<std::mutex> lock( this->_mutex );
-            panel_driver::present();
+            panel_driver::latchFrame();
         }
-        // Gives display() a chance to take the lock between scans.
-        std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+        panel_driver::scanFrame();
     }
 
 }
