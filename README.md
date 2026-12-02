@@ -224,12 +224,23 @@ matrix_x_size=256
 matrix_y_size=256
 font_path=
 driver=sdl
+panel_config=panels.json
 sdl_x_size=512
 sdl_y_size=512
 port=8080
 ```
 
 You should set the font_path with a valid ttf file to display fonts.
+
+`driver` can be `sdl`, `stdout`, or `joyit`. `joyit` drives HUB75 panels on a Raspberry Pi through pigpio and reads the panel layout from `panel_config` (see `panels.json`, the calibrated layout). It is only built when pigpio is installed, and it must run as root:
+
+```bash
+# Raspberry Pi
+sudo apt install libpigpio-dev
+cmake -S . -B build
+make
+sudo ./build/LED_Matrix config
+```
 
 CrowCpp look for static files and template files in `/static` and `/templates` folders, you should place the content of `/www` in `/build` or create a link for Crow to deliver the web pages.
 

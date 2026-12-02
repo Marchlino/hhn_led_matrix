@@ -1,30 +1,28 @@
 #pragma once
 #include "../Display.hpp"
-#include <vector>
-
-
-typedef struct {
-    int size_x;
-    int size_y;
-    int position_x;
-    int position_y;
-} LED_Screen;
+#include "../../utils/Config.hpp"
+#include <atomic>
+#include <mutex>
+#include <thread>
 
 
 /**
  * @class JoyIt
- * @brief Display driver for HUB75 LED matrix hardware.
- * Translation layer wrapping the legacy panel_output driver.
- * @param int Horizontal size of the LED matrix in pixels.
- * @param int Vertical size of the LED matrix in pixels.
+ * @brief Display driver for HUB75 LED panels wired through pigpio.
+ * Loads the panel layout from the file named by the panel_config key, then
+ * samples the Image at each LED centre and sends the colours to the panels.
+ * The panels are scanned continuously on a background thread.
  */
 class JoyIt : public Display {
 
     private:
 
-        int _width;
-        int _height;
-        std::vector<LED_Screen> _screens;
+        bool _panels_ok;
+        std::mutex _mutex;
+        std::atomic<bool> _running;
+        std::thread _refresh;
+
+        void refreshLoop();
 
     public:
 

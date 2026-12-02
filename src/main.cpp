@@ -8,6 +8,9 @@
 #include "display/Display.hpp"
 #include "display/drivers/Sdl.hpp"
 #include "display/drivers/Stdout.hpp"
+#ifdef WITH_JOYIT
+#include "display/drivers/JoyIt.hpp"
+#endif
 #include "utils/Config.hpp"
 #include "network/Network.hpp"
 
@@ -52,6 +55,14 @@ int main( int argc, char** argv ) {
         display = new Sdl( conf );
     else if ( conf->get("driver") == "stdout" )
         display = new Stdout();
+#ifdef WITH_JOYIT
+    else if ( conf->get("driver") == "joyit" )
+        display = new JoyIt( conf );
+#endif
+    else {
+        logger( 3, "Unknown or unavailable driver (sdl, stdout, joyit)" );
+        return 1;
+    }
 
     logger( 0, "- Loaded Display" );
 
