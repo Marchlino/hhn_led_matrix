@@ -201,6 +201,7 @@ matrix_x_size=256
 matrix_y_size=256
 font_path=
 driver=sdl
+panel_config=panels.json
 sdl_x_size=512
 sdl_y_size=512
 port=8080
@@ -209,6 +210,16 @@ port=8080
 You should set the font_path with a valid ttf file to display fonts.
 
 All the statics files and front-end parts needed by the program are in the `/root` folder and must be in its starting path. Either copy its content to `build`, start the program from it or symlink it to `/build` for the program to run correctly in dev. mode.
+
+`driver` can be `sdl`, `stdout`, or `joyit`. `joyit` drives HUB75 panels on a Raspberry Pi through pigpio and reads the panel layout from `panel_config` (see `panels.json`, the calibrated layout). It is only built when pigpio is installed, and it must run as root:
+
+```bash
+# Raspberry Pi
+sudo apt install libpigpio-dev
+cmake -S . -B build
+make
+sudo ./build/LED_Matrix config
+```
 
 ## Communication
 

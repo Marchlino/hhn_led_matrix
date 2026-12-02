@@ -47,3 +47,23 @@ target_include_directories( LED_Matrix
 
 target_link_libraries( LED_Matrix ${SDL2_LIBRARIES} )
 target_link_libraries( LED_Matrix ${FREETYPE_LIBRARIES} )
+
+# JoyIt needs pigpio, which only exists on the Raspberry Pi. Without it the
+# JoyIt driver is left out and the other drivers still build.
+find_path( PIGPIO_INCLUDE_DIR pigpio.h )
+find_library( PIGPIO_LIBRARY pigpio )
+if ( PIGPIO_INCLUDE_DIR AND PIGPIO_LIBRARY )
+    message( STATUS "pigpio found, building JoyIt driver" )
+    target_sources( LED_Matrix
+        PRIVATE
+            src/display/drivers/JoyIt.cpp
+            src/display/drivers/panel_driver.cpp
+            src/display/drivers/panel_driver_hw.cpp
+    )
+    target_include_directories( LED_Matrix PRIVATE ${PIGPIO_INCLUDE_DIR} )
+    find_package( Threads REQUIRED )
+    target_link_libraries( LED_Matrix ${PIGPIO_LIBRARY} Threads::Threads rt )
+    target_compile_definitions( LED_Matrix PRIVATE WITH_JOYIT )
+else ()
+    message( STATUS "pigpio not found, JoyIt driver disabled" )
+endif ()

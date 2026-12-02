@@ -2,6 +2,7 @@ matrix_x_size=256
 matrix_y_size=256
 font_path=
 driver=sdl
+panel_config=panels.json
 sdl_x_size=512
 sdl_y_size=512
 port=8080

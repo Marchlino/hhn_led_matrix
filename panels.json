@@ -1,0 +1,24 @@
+{
+  "display": { "units": "cm", "origin": "bottom_left",
+               "max_brightness": { "red": 50, "green": 50, "blue": 4 } },
+  "panels": [
+    { "id": "r1_p0", "plug": 1, "chain_index": 0, "pixels": { "w": 32, "h": 64 },
+      "physical_cm": { "x": 0.0,  "y": 0.0,  "w": 12.8, "h": 25.6 },
+      "rotation": 90, "flip_x": false, "flip_y": true, "scan": 16 },
+    { "id": "r1_p1", "plug": 1, "chain_index": 1, "pixels": { "w": 32, "h": 64 },
+      "physical_cm": { "x": 12.8, "y": 0.0,  "w": 12.8, "h": 25.6 },
+      "rotation": 90, "flip_x": false, "flip_y": true, "scan": 16 },
+    { "id": "r1_p2", "plug": 1, "chain_index": 2, "pixels": { "w": 32, "h": 64 },
+      "physical_cm": { "x": 25.6, "y": 0.0,  "w": 12.8, "h": 25.6 },
+      "rotation": 90, "flip_x": false, "flip_y": true, "scan": 16 },
+    { "id": "r1_p3", "plug": 1, "chain_index": 3, "pixels": { "w": 32, "h": 64 },
+      "physical_cm": { "x": 38.4, "y": 0.0,  "w": 12.8, "h": 25.6 },
+      "rotation": 90, "flip_x": false, "flip_y": true, "scan": 16 },
+    { "id": "r2_p0", "plug": 2, "chain_index": 0, "pixels": { "w": 64, "h": 64 },
+      "physical_cm": { "x": 0.0,  "y": 25.6, "w": 19.2, "h": 19.2 },
+      "rotation": 90, "flip_x": false, "flip_y": true, "scan": 32 },
+    { "id": "r2_p1", "plug": 2, "chain_index": 1, "pixels": { "w": 64, "h": 64 },
+      "physical_cm": { "x": 32.0, "y": 25.6, "w": 19.2, "h": 19.2 },
+      "rotation": 90, "flip_x": false, "flip_y": true, "scan": 32 }
+  ]
+}
