@@ -16,6 +16,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#ifdef __linux__
+#include <pthread.h>
+#include <sched.h>
+#endif
 
 namespace {
 
@@ -26,6 +30,15 @@ constexpr double kLetterboxBar = 11.0 / 157.0;
 
 int main(int argc, char** argv) {
     const double seconds = argc > 1 ? std::atof(argv[1]) : 5.0;
+
+#ifdef __linux__
+    // Real-time priority, so ordinary processes can't preempt the scan. Needs root.
+    sched_param param{};
+    param.sched_priority = 80;
+    if (pthread_setschedparam(pthread_self(), SCHED_FIFO, &param) != 0) {
+        std::fprintf(stderr, "could not set real-time priority (run with sudo)\n");
+    }
+#endif
 
     std::string error;
     if (!panel_driver::load("panels.json", &error) || !panel_driver::start(&error)) {
