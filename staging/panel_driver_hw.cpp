@@ -191,6 +191,9 @@ void scanOnce() {
         }
     }
 
+    // Blank before returning, so the last row doesn't stay lit while the next frame is copied.
+    gpioWrite(kOePin, 1);
+
     if (g_timing && ++scanCount == 100) {
         std::fprintf(stderr, "rows=%ld shift avg %.1f max %.1f us | on avg %.1f max %.1f us\n",
                      rowCount, shiftSumUs / rowCount, shiftMaxUs, onSumUs / rowCount, onMaxUs);
