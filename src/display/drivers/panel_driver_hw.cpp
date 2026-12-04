@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 
@@ -40,15 +41,30 @@ constexpr int kScanRows = 1 << kAddrLines;
 constexpr int kColorBits = 4;
 constexpr int kLowestBit = 8 - kColorBits;
 constexpr unsigned kBaseDelayUs = 4;
-// How long the shift clock stays high and low. 0 means as fast as the GPIO writes allow.
-constexpr long kClockHighNs = 50;
-constexpr long kClockLowNs = 50;
+// How long the shift clock stays high and low, in ns. 0 means as fast as the GPIO writes allow.
+// Override at run time with PANEL_CLOCK_NS=<ns> (sets both). Defaults to 100 ns.
+long g_clockHighNs = 100;
+long g_clockLowNs = 100;
+
+// Spin iterations per nanosecond, measured once in start(). Reading the clock on every
+// edge costs more than the wait itself, so the waits use a calibrated spin instead.
+double g_spinsPerNs = 1.0;
+
+void spin(long count) {
+    for (volatile long i = 0; i < count; i = i + 1) {
+    }
+}
+
+void calibrateSpin() {
+    constexpr long kCount = 1000000;
+    const auto t0 = std::chrono::steady_clock::now();
+    spin(kCount);
+    const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count();
+    g_spinsPerNs = static_cast<double>(kCount) / static_cast<double>(ns);
+}
 
 void waitNs(long ns) {
-    if (ns <= 0) return;
-    const auto end = std::chrono::steady_clock::now() + std::chrono::nanoseconds(ns);
-    while (std::chrono::steady_clock::now() < end) {
-    }
+    if (ns > 0) spin(static_cast<long>(static_cast<double>(ns) * g_spinsPerNs));
 }
 
 // Scan-order pixels: [group][half][row][chain column].
@@ -79,6 +95,9 @@ uint32_t dataPinMask() {
     return mask;
 }
 
+// Mask of every data pin, computed once.
+const uint32_t kDataMask = dataPinMask();
+
 void setPin(uint32_t& mask, int pin, int value) {
     if (value) {
         mask |= 1u << pin;
@@ -93,8 +112,8 @@ void shiftClock(int addr, int clock, int bit) {
         const GroupPins& p = kGroupPins[g];
         const int row = addr % kGroupScan[g];
         const bool inChain = pos < kGroupCols[g];
-        const Rgb top = inChain ? limitBrightness(g_scan[g][0][row][pos]) : Rgb{0, 0, 0};
-        const Rgb bottom = inChain ? limitBrightness(g_scan[g][1][row][pos]) : Rgb{0, 0, 0};
+        const Rgb top = inChain ? g_scan[g][0][row][pos] : Rgb{0, 0, 0};
+        const Rgb bottom = inChain ? g_scan[g][1][row][pos] : Rgb{0, 0, 0};
 
         setPin(high, p.r1, (top.r >> bit) & 1);
         setPin(high, p.g1, (top.g >> bit) & 1);
@@ -104,23 +123,24 @@ void shiftClock(int addr, int clock, int bit) {
         setPin(high, p.b2, (bottom.b >> bit) & 1);
     }
     const uint32_t clkBit = 1u << kClkPin;
+    gpioWrite_Bits_0_31_Clear(kDataMask & ~high);
     // Data must settle before the clock rises, or the shift registers sample it mid-change.
-    gpioWrite_Bits_0_31_Clear(dataPinMask() & ~high);
     gpioWrite_Bits_0_31_Set(high);
     gpioWrite_Bits_0_31_Set(clkBit);
-    waitNs(kClockHighNs);
+    waitNs(g_clockHighNs);
     gpioWrite_Bits_0_31_Clear(clkBit);
-    waitNs(kClockLowNs);
+    waitNs(g_clockLowNs);
 }
 
 // One binary-coded-modulation pass over every scan address.
 void scanOnce() {
     for (int bit = 7; bit >= kLowestBit; --bit) {
         for (int addr = 0; addr < kScanRows; ++addr) {
+            // Blank before shifting, so the previous row doesn't stay lit while the next row loads.
+            gpioWrite(kOePin, 1);
             for (int clock = 0; clock < kChainCols; ++clock) {
                 shiftClock(addr, clock, bit);
             }
-            gpioWrite(kOePin, 1);
             for (int i = 0; i < kAddrLines; ++i) {
                 gpioWrite(kAddrPins[i], (addr >> i) & 1);
             }
@@ -202,7 +222,7 @@ void copyPixelsToScan() {
                 int nr = 0;
                 nativePixel(panel.rotation, panel.pixel_w, panel.pixel_h, fc, fr, nc, nr);
                 const Rgb c = panel.pixels[static_cast<std::size_t>(mr) * panel.pixel_w + mc];
-                g_scan[g][nr / scan][nr % scan][offset + nc] = c;
+                g_scan[g][nr / scan][nr % scan][offset + nc] = limitBrightness(c);
             }
         }
     }
@@ -219,6 +239,10 @@ bool start(std::string* error) {
     g_maxBrightness[1] = limit.green;
     g_maxBrightness[2] = limit.blue;
     if (gpioInitialise() < 0) return fail(error, "pigpio init failed (run with sudo on the Pi)");
+    calibrateSpin();
+    if (const char* ns = std::getenv("PANEL_CLOCK_NS")) {
+        g_clockHighNs = g_clockLowNs = std::atol(ns);
+    }
 
     for (const GroupPins& p : kGroupPins) {
         for (int pin : {p.r1, p.g1, p.b1, p.r2, p.g2, p.b2}) {
