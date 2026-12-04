@@ -41,8 +41,8 @@ constexpr int kColorBits = 4;
 constexpr int kLowestBit = 8 - kColorBits;
 constexpr unsigned kBaseDelayUs = 4;
 // How long the shift clock stays high and low. 0 means as fast as the GPIO writes allow.
-constexpr long kClockHighNs = 100;
-constexpr long kClockLowNs = 100;
+constexpr long kClockHighNs = 50;
+constexpr long kClockLowNs = 50;
 
 void waitNs(long ns) {
     if (ns <= 0) return;
