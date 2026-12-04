@@ -32,11 +32,14 @@ int main(int argc, char** argv) {
     const double seconds = argc > 1 ? std::atof(argv[1]) : 5.0;
 
 #ifdef __linux__
-    // Real-time priority, so ordinary processes can't preempt the scan. Needs root.
-    sched_param param{};
-    param.sched_priority = 80;
-    if (pthread_setschedparam(pthread_self(), SCHED_FIFO, &param) != 0) {
-        std::fprintf(stderr, "could not set real-time priority (run with sudo)\n");
+    // Set PANEL_REALTIME=1 for real-time priority, so ordinary processes can't preempt the scan.
+    // It can starve kernel work on the same core, so leave it off unless testing that.
+    if (std::getenv("PANEL_REALTIME")) {
+        sched_param param{};
+        param.sched_priority = 80;
+        if (pthread_setschedparam(pthread_self(), SCHED_FIFO, &param) != 0) {
+            std::fprintf(stderr, "could not set real-time priority (run with sudo)\n");
+        }
     }
 #endif
 
