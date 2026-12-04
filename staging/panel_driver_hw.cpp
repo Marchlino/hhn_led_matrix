@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -47,6 +48,8 @@ long g_clockHighNs = 0;
 long g_clockLowNs = 0;
 // Set PANEL_MERGED_WRITE=1 to write data and clock in one step, as panel_test does.
 bool g_mergedWrite = false;
+// Set PANEL_TIMING=1 to print the shift and on-time of each row every 100 scans.
+bool g_timing = false;
 
 // Spin iterations per nanosecond, measured once in start(). Reading the clock on every
 // edge costs more than the wait itself, so the waits use a calibrated spin instead.
@@ -140,21 +143,47 @@ void shiftClock(int addr, int clock, int bit) {
 
 // One binary-coded-modulation pass over every scan address.
 void scanOnce() {
+    using Clock = std::chrono::steady_clock;
+    auto elapsedUs = [](Clock::time_point start) {
+        return std::chrono::duration<double, std::micro>(Clock::now() - start).count();
+    };
+    static double shiftSumUs = 0, shiftMaxUs = 0, onSumUs = 0, onMaxUs = 0;
+    static long rowCount = 0;
+    static int scanCount = 0;
+
     for (int bit = 7; bit >= kLowestBit; --bit) {
         for (int addr = 0; addr < kScanRows; ++addr) {
             // Blank before shifting, so the previous row doesn't stay lit while the next row loads.
             gpioWrite(kOePin, 1);
+            const auto shiftStart = Clock::now();
             for (int clock = 0; clock < kChainCols; ++clock) {
                 shiftClock(addr, clock, bit);
             }
+            const double shiftUs = elapsedUs(shiftStart);
             for (int i = 0; i < kAddrLines; ++i) {
                 gpioWrite(kAddrPins[i], (addr >> i) & 1);
             }
             gpioWrite(kLatPin, 1);
             gpioWrite(kLatPin, 0);
             gpioWrite(kOePin, 0);
+            const auto onStart = Clock::now();
             gpioDelay((1u << (bit - kLowestBit)) * kBaseDelayUs);
+            const double onUs = elapsedUs(onStart);
+
+            shiftSumUs += shiftUs;
+            onSumUs += onUs;
+            if (shiftUs > shiftMaxUs) shiftMaxUs = shiftUs;
+            if (onUs > onMaxUs) onMaxUs = onUs;
+            ++rowCount;
         }
+    }
+
+    if (g_timing && ++scanCount == 100) {
+        std::fprintf(stderr, "rows=%ld shift avg %.1f max %.1f us | on avg %.1f max %.1f us\n",
+                     rowCount, shiftSumUs / rowCount, shiftMaxUs, onSumUs / rowCount, onMaxUs);
+        shiftSumUs = shiftMaxUs = onSumUs = onMaxUs = 0;
+        rowCount = 0;
+        scanCount = 0;
     }
 }
 
@@ -248,6 +277,9 @@ bool start(std::string* error) {
     calibrateSpin();
     if (const char* merged = std::getenv("PANEL_MERGED_WRITE")) {
         g_mergedWrite = std::atoi(merged) != 0;
+    }
+    if (std::getenv("PANEL_TIMING")) {
+        g_timing = true;
     }
     if (const char* ns = std::getenv("PANEL_CLOCK_NS")) {
         g_clockHighNs = g_clockLowNs = std::atol(ns);
