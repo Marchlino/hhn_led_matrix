@@ -15,6 +15,13 @@
 #include <cstdio>
 #include <cstdlib>
 
+namespace {
+
+// Height of each black bar as a fraction of the display: 11 of the 157 rows in ffmpeg_show's default letterbox.
+constexpr double kLetterboxBar = 11.0 / 157.0;
+
+}  // namespace
+
 int main(int argc, char** argv) {
     const double seconds = argc > 1 ? std::atof(argv[1]) : 5.0;
 
@@ -31,7 +38,10 @@ int main(int argc, char** argv) {
                 for (int col = 0; col < p.pixel_w; ++col) {
                     const double x = p.x_cm + (col + 0.5) * p.w_cm / p.pixel_w;
                     const double y = p.y_cm + (p.pixel_h - row - 0.5) * p.h_cm / p.pixel_h;
-                    panel_driver::draw(x / panel_driver::width_cm(), y / panel_driver::height_cm(), level, level, level);
+                    const double v = y / panel_driver::height_cm();
+                    // Leave black bars top and bottom, as ffmpeg_show's letterbox does for 4:3 video.
+                    if (v < kLetterboxBar || v > 1.0 - kLetterboxBar) continue;
+                    panel_driver::draw(x / panel_driver::width_cm(), v, level, level, level);
                 }
             }
         }
