@@ -19,6 +19,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <atomic>
 #include <cerrno>
 #include <chrono>
 #include <csignal>
@@ -26,7 +27,9 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "panel_driver.h"
@@ -225,9 +228,24 @@ int main(int argc, char** argv) {
     auto windowStart = std::chrono::steady_clock::now();
     int shown = 0;
 
+    // The panels must be scanned continuously, not once per video frame, or they flicker.
+    std::mutex panelMutex;
+    std::atomic<bool> scanning{true};
+    std::thread refresh([&]() {
+        while (scanning) {
+            {
+                std::lock_guard<std::mutex> lock(panelMutex);
+                panel_driver::latchFrame();
+            }
+            panel_driver::scanFrame();
+        }
+    });
+
     while (!g_stop && readFully(fd, frame.data(), frameBytes)) {
-        drawFrame(frame.data(), o.width, o.height);
-        panel_driver::present();
+        {
+            std::lock_guard<std::mutex> lock(panelMutex);
+            drawFrame(frame.data(), o.width, o.height);
+        }
         ++shown;
 
         const auto now = std::chrono::steady_clock::now();
@@ -238,6 +256,9 @@ int main(int argc, char** argv) {
             windowStart = now;
         }
     }
+
+    scanning = false;
+    refresh.join();
 
     close(fd);
     kill(pid, SIGTERM);

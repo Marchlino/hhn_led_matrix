@@ -84,9 +84,19 @@ bool start(std::string* error = nullptr);
 void stop();
 
 /**
- * @brief Scans the current pixels onto the panels once. Call in a loop to keep the display lit.
+ * @brief Copies the current pixels into the scan buffer. Call while no draw() is running.
  * Does nothing unless start() succeeded.
  */
+void latchFrame();
+
+/**
+ * @brief Scans the latched frame onto the panels once. Call in a loop to keep the display lit.
+ * Only reads the scan buffer, so draw() may run at the same time after latchFrame() returns.
+ * Does nothing unless start() succeeded.
+ */
+void scanFrame();
+
+/** @brief latchFrame() followed by scanFrame(). */
 void present();
 
 }  // namespace panel_driver

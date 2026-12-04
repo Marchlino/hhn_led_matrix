@@ -260,10 +260,19 @@ void stop() {
     g_running = false;
 }
 
-void present() {
+void latchFrame() {
     if (!g_running) return;
     copyPixelsToScan();
+}
+
+void scanFrame() {
+    if (!g_running) return;
     scanOnce();
+}
+
+void present() {
+    latchFrame();
+    scanFrame();
 }
 
 }  // namespace panel_driver
