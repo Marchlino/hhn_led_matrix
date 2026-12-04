@@ -4,8 +4,9 @@
  * Build from staging/:
  *   g++ -std=c++17 -O2 -Wall -Wextra -Ithird_party/crow panel_driver.cpp panel_driver_hw.cpp scan_rate.cpp -lpigpio -lpthread -lrt -o scan_rate
  * Run:
- *   sudo ./scan_rate [seconds] [gray 0-255]
- * With a gray level, every LED is set to that level before scanning. Without it the panels stay black.
+ *   sudo ./scan_rate [seconds] [gray 0-255 | checker]
+ * With a gray level, the letterboxed area is filled at that level. "checker" alternates white and black on every LED.
+ * Without a second argument the panels stay black.
  */
 
 #include "panel_driver.h"
@@ -14,6 +15,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 namespace {
 
@@ -32,6 +34,8 @@ int main(int argc, char** argv) {
     }
 
     if (argc > 2) {
+        // "checker" alternates white and black on every LED, with no bars. Otherwise a gray level fills the letterboxed area.
+        const bool checker = std::strcmp(argv[2], "checker") == 0;
         const auto level = static_cast<std::uint8_t>(std::atoi(argv[2]));
         for (const panel_driver::Panel& p : panel_driver::panels()) {
             for (int row = 0; row < p.pixel_h; ++row) {
@@ -39,6 +43,11 @@ int main(int argc, char** argv) {
                     const double x = p.x_cm + (col + 0.5) * p.w_cm / p.pixel_w;
                     const double y = p.y_cm + (p.pixel_h - row - 0.5) * p.h_cm / p.pixel_h;
                     const double v = y / panel_driver::height_cm();
+                    if (checker) {
+                        const std::uint8_t on = (row + col) % 2 == 0 ? 255 : 0;
+                        panel_driver::draw(x / panel_driver::width_cm(), v, on, on, on);
+                        continue;
+                    }
                     // Leave black bars top and bottom, as ffmpeg_show's letterbox does for 4:3 video.
                     if (v < kLetterboxBar || v > 1.0 - kLetterboxBar) continue;
                     panel_driver::draw(x / panel_driver::width_cm(), v, level, level, level);
