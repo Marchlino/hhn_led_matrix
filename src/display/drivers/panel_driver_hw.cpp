@@ -150,6 +150,8 @@ void scanOnce() {
             gpioDelay((1u << (bit - kLowestBit)) * kBaseDelayUs);
         }
     }
+    // Blank before returning, so the last row doesn't stay lit while the next frame is copied.
+    gpioWrite(kOePin, 1);
 }
 
 void blank() {
