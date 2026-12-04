@@ -93,8 +93,10 @@ void shiftClock(int addr, int clock, int bit) {
         setPin(high, p.b2, (bottom.b >> bit) & 1);
     }
     const uint32_t clkBit = 1u << kClkPin;
+    // Data must settle before the clock rises, or the shift registers sample it mid-change.
     gpioWrite_Bits_0_31_Clear(dataPinMask() & ~high);
-    gpioWrite_Bits_0_31_Set(high | clkBit);
+    gpioWrite_Bits_0_31_Set(high);
+    gpioWrite_Bits_0_31_Set(clkBit);
     gpioWrite_Bits_0_31_Clear(clkBit);
 }
 
