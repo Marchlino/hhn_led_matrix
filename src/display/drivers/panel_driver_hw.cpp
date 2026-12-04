@@ -1,5 +1,6 @@
 #include "panel_driver.h"
 
+#include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -39,6 +40,16 @@ constexpr int kScanRows = 1 << kAddrLines;
 constexpr int kColorBits = 4;
 constexpr int kLowestBit = 8 - kColorBits;
 constexpr unsigned kBaseDelayUs = 4;
+// How long the shift clock stays high and low. 0 means as fast as the GPIO writes allow.
+constexpr long kClockHighNs = 100;
+constexpr long kClockLowNs = 100;
+
+void waitNs(long ns) {
+    if (ns <= 0) return;
+    const auto end = std::chrono::steady_clock::now() + std::chrono::nanoseconds(ns);
+    while (std::chrono::steady_clock::now() < end) {
+    }
+}
 
 // Scan-order pixels: [group][half][row][chain column].
 Rgb g_scan[kGroupCount][kHalves][kScanRows][kChainCols];
@@ -93,9 +104,13 @@ void shiftClock(int addr, int clock, int bit) {
         setPin(high, p.b2, (bottom.b >> bit) & 1);
     }
     const uint32_t clkBit = 1u << kClkPin;
+    // Data must settle before the clock rises, or the shift registers sample it mid-change.
     gpioWrite_Bits_0_31_Clear(dataPinMask() & ~high);
-    gpioWrite_Bits_0_31_Set(high | clkBit);
+    gpioWrite_Bits_0_31_Set(high);
+    gpioWrite_Bits_0_31_Set(clkBit);
+    waitNs(kClockHighNs);
     gpioWrite_Bits_0_31_Clear(clkBit);
+    waitNs(kClockLowNs);
 }
 
 // One binary-coded-modulation pass over every scan address.
