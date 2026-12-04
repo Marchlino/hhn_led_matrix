@@ -16,6 +16,8 @@
  *   g++ -std=c++17 -O2 -Wall -Wextra -Ithird_party/crow panel_driver.cpp panel_driver_hw.cpp ffmpeg_show.cpp -lpigpio -lpthread -lrt -o ffmpeg_show
  */
 
+#include <pthread.h>
+#include <sched.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -232,6 +234,14 @@ int main(int argc, char** argv) {
     std::mutex panelMutex;
     std::atomic<bool> scanning{true};
     std::thread refresh([&]() {
+#ifdef __linux__
+        // Keeps ffmpeg off this core so it can't interrupt the scan.
+        constexpr int kScanCpu = 3;
+        cpu_set_t set;
+        CPU_ZERO(&set);
+        CPU_SET(kScanCpu, &set);
+        pthread_setaffinity_np(pthread_self(), sizeof(set), &set);
+#endif
         const auto runStart = std::chrono::steady_clock::now();
         auto scanWindowStart = runStart;
         int scans = 0;
