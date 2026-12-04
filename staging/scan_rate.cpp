@@ -4,12 +4,14 @@
  * Build from staging/:
  *   g++ -std=c++17 -O2 -Wall -Wextra -Ithird_party/crow panel_driver.cpp panel_driver_hw.cpp scan_rate.cpp -lpigpio -lpthread -lrt -o scan_rate
  * Run:
- *   sudo ./scan_rate [seconds]
+ *   sudo ./scan_rate [seconds] [gray 0-255]
+ * With a gray level, every LED is set to that level before scanning. Without it the panels stay black.
  */
 
 #include "panel_driver.h"
 
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 
@@ -20,6 +22,19 @@ int main(int argc, char** argv) {
     if (!panel_driver::load("panels.json", &error) || !panel_driver::start(&error)) {
         std::fprintf(stderr, "%s\n", error.c_str());
         return 1;
+    }
+
+    if (argc > 2) {
+        const auto level = static_cast<std::uint8_t>(std::atoi(argv[2]));
+        for (const panel_driver::Panel& p : panel_driver::panels()) {
+            for (int row = 0; row < p.pixel_h; ++row) {
+                for (int col = 0; col < p.pixel_w; ++col) {
+                    const double x = p.x_cm + (col + 0.5) * p.w_cm / p.pixel_w;
+                    const double y = p.y_cm + (p.pixel_h - row - 0.5) * p.h_cm / p.pixel_h;
+                    panel_driver::draw(x / panel_driver::width_cm(), y / panel_driver::height_cm(), level, level, level);
+                }
+            }
+        }
     }
 
     using Clock = std::chrono::steady_clock;
