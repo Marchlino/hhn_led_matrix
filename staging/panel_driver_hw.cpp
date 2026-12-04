@@ -79,6 +79,8 @@ uint32_t dataPinMask() {
     return mask;
 }
 
+const uint32_t kDataMask = dataPinMask();
+
 void setPin(uint32_t& mask, int pin, int value) {
     if (value) {
         mask |= 1u << pin;
@@ -105,7 +107,7 @@ void shiftClock(int addr, int clock, int bit) {
     }
     const uint32_t clkBit = 1u << kClkPin;
     // Data must settle before the clock rises, or the shift registers sample it mid-change.
-    gpioWrite_Bits_0_31_Clear(dataPinMask() & ~high);
+    gpioWrite_Bits_0_31_Clear(kDataMask & ~high);
     gpioWrite_Bits_0_31_Set(high);
     gpioWrite_Bits_0_31_Set(clkBit);
     waitNs(kClockHighNs);
