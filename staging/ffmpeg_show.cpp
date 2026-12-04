@@ -232,12 +232,25 @@ int main(int argc, char** argv) {
     std::mutex panelMutex;
     std::atomic<bool> scanning{true};
     std::thread refresh([&]() {
+        const auto runStart = std::chrono::steady_clock::now();
+        auto scanWindowStart = runStart;
+        int scans = 0;
         while (scanning) {
             {
                 std::lock_guard<std::mutex> lock(panelMutex);
                 panel_driver::latchFrame();
             }
             panel_driver::scanFrame();
+            ++scans;
+
+            const auto now = std::chrono::steady_clock::now();
+            const double elapsed = std::chrono::duration<double>(now - scanWindowStart).count();
+            if (elapsed >= 1.0) {
+                const double sinceStart = std::chrono::duration<double>(now - runStart).count();
+                std::fprintf(stderr, "scan t=%.0fs %.1f/s\n", sinceStart, scans / elapsed);
+                scans = 0;
+                scanWindowStart = now;
+            }
         }
     });
 
