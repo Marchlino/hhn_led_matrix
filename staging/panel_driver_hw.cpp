@@ -50,6 +50,8 @@ long g_clockLowNs = 0;
 bool g_mergedWrite = false;
 // Set PANEL_TIMING=1 to print the shift and on-time of each row every 100 scans.
 bool g_timing = false;
+// Set PANEL_SPIN_DELAY=1 to time each row's on-time with a busy-wait instead of gpioDelay.
+bool g_spinDelay = false;
 
 // Spin iterations per nanosecond, measured once in start(). Reading the clock on every
 // edge costs more than the wait itself, so the waits use a calibrated spin instead.
@@ -70,6 +72,12 @@ void calibrateSpin() {
 
 void waitNs(long ns) {
     if (ns > 0) spin(static_cast<long>(static_cast<double>(ns) * g_spinsPerNs));
+}
+
+void busyDelayUs(unsigned us) {
+    const auto end = std::chrono::steady_clock::now() + std::chrono::microseconds(us);
+    while (std::chrono::steady_clock::now() < end) {
+    }
 }
 
 // Scan-order pixels: [group][half][row][chain column].
@@ -166,14 +174,19 @@ void scanOnce() {
             gpioWrite(kLatPin, 1);
             gpioWrite(kLatPin, 0);
             gpioWrite(kOePin, 0);
+            const unsigned onUs = (1u << (bit - kLowestBit)) * kBaseDelayUs;
             const auto onStart = Clock::now();
-            gpioDelay((1u << (bit - kLowestBit)) * kBaseDelayUs);
-            const double onUs = elapsedUs(onStart);
+            if (g_spinDelay) {
+                busyDelayUs(onUs);
+            } else {
+                gpioDelay(onUs);
+            }
+            const double onUsMeasured = elapsedUs(onStart);
 
             shiftSumUs += shiftUs;
-            onSumUs += onUs;
+            onSumUs += onUsMeasured;
             if (shiftUs > shiftMaxUs) shiftMaxUs = shiftUs;
-            if (onUs > onMaxUs) onMaxUs = onUs;
+            if (onUsMeasured > onMaxUs) onMaxUs = onUsMeasured;
             ++rowCount;
         }
     }
@@ -280,6 +293,9 @@ bool start(std::string* error) {
     }
     if (std::getenv("PANEL_TIMING")) {
         g_timing = true;
+    }
+    if (std::getenv("PANEL_SPIN_DELAY")) {
+        g_spinDelay = true;
     }
     if (const char* ns = std::getenv("PANEL_CLOCK_NS")) {
         g_clockHighNs = g_clockLowNs = std::atol(ns);
