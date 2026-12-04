@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 
@@ -40,9 +41,10 @@ constexpr int kScanRows = 1 << kAddrLines;
 constexpr int kColorBits = 4;
 constexpr int kLowestBit = 8 - kColorBits;
 constexpr unsigned kBaseDelayUs = 4;
-// How long the shift clock stays high and low. 0 means as fast as the GPIO writes allow.
-constexpr long kClockHighNs = 0;
-constexpr long kClockLowNs = 0;
+// How long the shift clock stays high and low, in ns. 0 means as fast as the GPIO writes allow.
+// Override at run time with PANEL_CLOCK_NS=<ns> (sets both), for example: sudo PANEL_CLOCK_NS=10 ./ffmpeg_show
+long g_clockHighNs = 0;
+long g_clockLowNs = 0;
 
 // Spin iterations per nanosecond, measured once in start(). Reading the clock on every
 // edge costs more than the wait itself, so the waits use a calibrated spin instead.
@@ -124,9 +126,9 @@ void shiftClock(int addr, int clock, int bit) {
     gpioWrite_Bits_0_31_Clear(kDataMask & ~high);
     gpioWrite_Bits_0_31_Set(high);
     gpioWrite_Bits_0_31_Set(clkBit);
-    waitNs(kClockHighNs);
+    waitNs(g_clockHighNs);
     gpioWrite_Bits_0_31_Clear(clkBit);
-    waitNs(kClockLowNs);
+    waitNs(g_clockLowNs);
 }
 
 // One binary-coded-modulation pass over every scan address.
@@ -236,6 +238,9 @@ bool start(std::string* error) {
     g_maxBrightness[2] = limit.blue;
     if (gpioInitialise() < 0) return fail(error, "pigpio init failed (run with sudo on the Pi)");
     calibrateSpin();
+    if (const char* ns = std::getenv("PANEL_CLOCK_NS")) {
+        g_clockHighNs = g_clockLowNs = std::atol(ns);
+    }
 
     for (const GroupPins& p : kGroupPins) {
         for (int pin : {p.r1, p.g1, p.b1, p.r2, p.g2, p.b2}) {
