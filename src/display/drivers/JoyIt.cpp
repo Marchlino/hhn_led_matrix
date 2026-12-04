@@ -52,13 +52,13 @@ bool JoyIt::display( Image* img ) {
 
     if ( !this->_panels_ok ) return false;
 
-    std::lock_guard<std::mutex> lock( this->_mutex );
-
     const double width = panel_driver::width_cm();
     const double height = panel_driver::height_cm();
     const double ux = img->weigthUnit();
     const double uy = img->heigthUnit();
 
+    // Sample without the lock, so the refresh thread isn't kept waiting while the image is read.
+    this->_samples.clear();
     for ( const panel_driver::Panel& panel : panel_driver::panels() ) {
         for ( int row = 0; row < panel.pixel_h; row++ ) {
             for ( int col = 0; col < panel.pixel_w; col++ ) {
@@ -75,16 +75,21 @@ bool JoyIt::display( Image* img ) {
                 const int fy = static_cast<int>( std::floor( ( 1.0 - v ) / uy ) );
                 const RGB c = img->getPixelInView( static_cast<float>( ( fx + 0.5 ) * ux ),
                                                    static_cast<float>( ( fy + 0.5 ) * uy ) );
-                panel_driver::draw( u, v,
-                                    static_cast<std::uint8_t>( c & 0xFF ),
-                                    static_cast<std::uint8_t>( ( c >> 8 ) & 0xFF ),
-                                    static_cast<std::uint8_t>( ( c >> 16 ) & 0xFF ) );
+                this->_samples.push_back( Sample{ u, v,
+                                                  static_cast<std::uint8_t>( c & 0xFF ),
+                                                  static_cast<std::uint8_t>( ( c >> 8 ) & 0xFF ),
+                                                  static_cast<std::uint8_t>( ( c >> 16 ) & 0xFF ) } );
             }
         }
     }
 
+    std::lock_guard<std::mutex> lock( this->_mutex );
+    for ( const Sample& s : this->_samples )
+        panel_driver::draw( s.u, s.v, s.r, s.g, s.b );
+
     return true;
 
 }
+
 
 

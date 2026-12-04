@@ -2,8 +2,10 @@
 #include "../Display.hpp"
 #include "../../utils/Config.hpp"
 #include <atomic>
+#include <cstdint>
 #include <mutex>
 #include <thread>
+#include <vector>
 
 
 /**
@@ -21,6 +23,12 @@ class JoyIt : public Display {
         std::mutex _mutex;
         std::atomic<bool> _running;
         std::thread _refresh;
+
+        struct Sample {
+            double u, v;
+            std::uint8_t r, g, b;
+        };
+        std::vector<Sample> _samples;
 
         void refreshLoop();
 
