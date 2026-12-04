@@ -44,11 +44,25 @@ constexpr unsigned kBaseDelayUs = 4;
 constexpr long kClockHighNs = 50;
 constexpr long kClockLowNs = 50;
 
-void waitNs(long ns) {
-    if (ns <= 0) return;
-    const auto end = std::chrono::steady_clock::now() + std::chrono::nanoseconds(ns);
-    while (std::chrono::steady_clock::now() < end) {
+// Spin iterations per nanosecond, measured once in start(). Reading the clock on every
+// edge costs more than the wait itself, so the waits use a calibrated spin instead.
+double g_spinsPerNs = 1.0;
+
+void spin(long count) {
+    for (volatile long i = 0; i < count; i = i + 1) {
     }
+}
+
+void calibrateSpin() {
+    constexpr long kCount = 1000000;
+    const auto t0 = std::chrono::steady_clock::now();
+    spin(kCount);
+    const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count();
+    g_spinsPerNs = static_cast<double>(kCount) / static_cast<double>(ns);
+}
+
+void waitNs(long ns) {
+    if (ns > 0) spin(static_cast<long>(static_cast<double>(ns) * g_spinsPerNs));
 }
 
 // Scan-order pixels: [group][half][row][chain column].
@@ -221,6 +235,7 @@ bool start(std::string* error) {
     g_maxBrightness[1] = limit.green;
     g_maxBrightness[2] = limit.blue;
     if (gpioInitialise() < 0) return fail(error, "pigpio init failed (run with sudo on the Pi)");
+    calibrateSpin();
 
     for (const GroupPins& p : kGroupPins) {
         for (int pin : {p.r1, p.g1, p.b1, p.r2, p.g2, p.b2}) {
