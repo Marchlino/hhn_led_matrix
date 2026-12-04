@@ -45,6 +45,8 @@ constexpr unsigned kBaseDelayUs = 4;
 // Override at run time with PANEL_CLOCK_NS=<ns> (sets both), for example: sudo PANEL_CLOCK_NS=10 ./ffmpeg_show
 long g_clockHighNs = 0;
 long g_clockLowNs = 0;
+// Set PANEL_MERGED_WRITE=1 to write data and clock in one step, as panel_test does.
+bool g_mergedWrite = false;
 
 // Spin iterations per nanosecond, measured once in start(). Reading the clock on every
 // edge costs more than the wait itself, so the waits use a calibrated spin instead.
@@ -122,10 +124,15 @@ void shiftClock(int addr, int clock, int bit) {
         setPin(high, p.b2, (bottom.b >> bit) & 1);
     }
     const uint32_t clkBit = 1u << kClkPin;
-    // Data must settle before the clock rises, or the shift registers sample it mid-change.
     gpioWrite_Bits_0_31_Clear(kDataMask & ~high);
-    gpioWrite_Bits_0_31_Set(high);
-    gpioWrite_Bits_0_31_Set(clkBit);
+    if (g_mergedWrite) {
+        // Same as panel_test: data and clock change in one register write.
+        gpioWrite_Bits_0_31_Set(high | clkBit);
+    } else {
+        // Data must settle before the clock rises, or the shift registers sample it mid-change.
+        gpioWrite_Bits_0_31_Set(high);
+        gpioWrite_Bits_0_31_Set(clkBit);
+    }
     waitNs(g_clockHighNs);
     gpioWrite_Bits_0_31_Clear(clkBit);
     waitNs(g_clockLowNs);
@@ -238,6 +245,9 @@ bool start(std::string* error) {
     g_maxBrightness[2] = limit.blue;
     if (gpioInitialise() < 0) return fail(error, "pigpio init failed (run with sudo on the Pi)");
     calibrateSpin();
+    if (const char* merged = std::getenv("PANEL_MERGED_WRITE")) {
+        g_mergedWrite = std::atoi(merged) != 0;
+    }
     if (const char* ns = std::getenv("PANEL_CLOCK_NS")) {
         g_clockHighNs = g_clockLowNs = std::atol(ns);
     }
