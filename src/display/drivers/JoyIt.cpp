@@ -38,12 +38,30 @@ JoyIt::~JoyIt() {
 
 void JoyIt::refreshLoop() {
 
+    using Clock = std::chrono::steady_clock;
+    auto window_start = Clock::now();
+    int scans = 0;
+    long long longest_us = 0;
+
     while ( this->_running ) {
         {
             std::lock_guard<std::mutex> lock( this->_mutex );
             panel_driver::latchFrame();
         }
+        const auto scan_start = Clock::now();
         panel_driver::scanFrame();
+        const auto scan_us = std::chrono::duration_cast<std::chrono::microseconds>( Clock::now() - scan_start ).count();
+
+        scans++;
+        if ( scan_us > longest_us ) longest_us = scan_us;
+
+        const auto now = Clock::now();
+        if ( now - window_start >= std::chrono::seconds( 1 ) ) {
+            logger( 0, ( "JoyIt: " + std::to_string( scans ) + " scans/s, longest scan " + std::to_string( longest_us ) + " us" ).c_str() );
+            scans = 0;
+            longest_us = 0;
+            window_start = now;
+        }
     }
 
 }
