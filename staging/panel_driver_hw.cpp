@@ -95,8 +95,8 @@ void shiftClock(int addr, int clock, int bit) {
         const GroupPins& p = kGroupPins[g];
         const int row = addr % kGroupScan[g];
         const bool inChain = pos < kGroupCols[g];
-        const Rgb top = inChain ? limitBrightness(g_scan[g][0][row][pos]) : Rgb{0, 0, 0};
-        const Rgb bottom = inChain ? limitBrightness(g_scan[g][1][row][pos]) : Rgb{0, 0, 0};
+        const Rgb top = inChain ? g_scan[g][0][row][pos] : Rgb{0, 0, 0};
+        const Rgb bottom = inChain ? g_scan[g][1][row][pos] : Rgb{0, 0, 0};
 
         setPin(high, p.r1, (top.r >> bit) & 1);
         setPin(high, p.g1, (top.g >> bit) & 1);
@@ -204,7 +204,7 @@ void copyPixelsToScan() {
                 int nr = 0;
                 nativePixel(panel.rotation, panel.pixel_w, panel.pixel_h, fc, fr, nc, nr);
                 const Rgb c = panel.pixels[static_cast<std::size_t>(mr) * panel.pixel_w + mc];
-                g_scan[g][nr / scan][nr % scan][offset + nc] = c;
+                g_scan[g][nr / scan][nr % scan][offset + nc] = limitBrightness(c);
             }
         }
     }
