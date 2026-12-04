@@ -142,10 +142,11 @@ void shiftClock(int addr, int clock, int bit) {
 void scanOnce() {
     for (int bit = 7; bit >= kLowestBit; --bit) {
         for (int addr = 0; addr < kScanRows; ++addr) {
+            // Blank before shifting, so the previous row doesn't stay lit while the next row loads.
+            gpioWrite(kOePin, 1);
             for (int clock = 0; clock < kChainCols; ++clock) {
                 shiftClock(addr, clock, bit);
             }
-            gpioWrite(kOePin, 1);
             for (int i = 0; i < kAddrLines; ++i) {
                 gpioWrite(kAddrPins[i], (addr >> i) & 1);
             }
