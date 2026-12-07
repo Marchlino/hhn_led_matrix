@@ -46,3 +46,4 @@ The text is the normal game protocol (for example 1,0,2 for a vote).
 - [ ] Relay mode in the C++ program (Network)
 - [ ] Authentication and TLS
 - [ ] Serving the web page
+See [PROTOCOL.md](PROTOCOL.md) for the message flow.
