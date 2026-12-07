@@ -1,6 +1,7 @@
 # Relay protocol
 
 ## Message flow
+![Relay message flow](docs/relay_flow.png)
 
 ```mermaid
 sequenceDiagram
