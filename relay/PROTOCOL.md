@@ -44,3 +44,12 @@ sequenceDiagram
 | Relay to Pi | `ID,DISCONNECT,0` | player ID left |
 | Pi to relay | `ID,PASS,text` | send `text` to player ID |
 | Pi to relay | `ALL,PASS,text` | send `text` to every player |
+
+## Connection close codes
+
+| Code | Reason | Meaning |
+|------|--------|---------|
+| 1013 | LED matrix is offline | no Pi connected (or it went away): a phone is refused or dropped and should retry |
+| 1013 | LED matrix reconnected | a new Pi took over: players must register again |
+| 4000 | replaced by a newer connection | sent to the old Pi when a new Pi connects |
+| 4001 | bad token | the `/matrix` connection did not send the right `X-Relay-Token` header |
