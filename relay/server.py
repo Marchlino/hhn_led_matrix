@@ -36,6 +36,12 @@ async def handle_matrix(websocket):
 async def handle_player(websocket):
     """Handles connections from individual players' phones."""
     global next_player_id
+
+    # No Pi connected: refuse the player right away
+    if matrix_connection is None:
+        await websocket.close(code=1013, reason="LED matrix is offline")
+        return
+
     my_id = next_player_id
     next_player_id += 1
     
