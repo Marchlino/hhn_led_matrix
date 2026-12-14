@@ -18,6 +18,23 @@ python server.py
 The server listens on port 8765 on all interfaces.
 If `RELAY_TOKEN` is not set, anyone can connect as the LED Matrix and the server prints a warning (development only).
 
+## Test
+
+`test_relay.py` starts a fake Pi and N fake phones, lets every phone vote, and prints how many connected, how many got an answer and a broadcast, and the round trip time.
+
+```bash
+python server.py                                   # terminal 1
+python test_relay.py --phones 20 --token "choose-a-long-secret"   # terminal 2
+```
+
+Measured on one computer (relay, fake Pi and phones together, so no internet delay):
+
+| Phones | All connected, answered and got the broadcast | Round trip avg |
+|--------|-----------------------------------------------|----------------|
+| 5 | yes | about 3.5 ms |
+| 20 | yes | about 7 ms |
+| 50 | yes | about 12.5 ms |
+
 ## Connections
 
 | Who | Connects to | Meaning |
