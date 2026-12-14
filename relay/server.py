@@ -6,6 +6,14 @@ matrix_connection = None
 players = {}
 next_player_id = 1
 
+async def safe_send(ws, message):
+    """Send a message. If the socket is already closed, ignore it instead of crashing."""
+    try:
+        await ws.send(message)
+        return True
+    except websockets.exceptions.ConnectionClosed:
+        return False
+
 async def handle_matrix(websocket):
     """Handles the single connection from the LED Matrix."""
     global matrix_connection
@@ -24,11 +32,11 @@ async def handle_matrix(websocket):
                     if command == "PASS":
                         if target_id.upper() == "ALL":
                             # Broadcast to everyone
-                            for p_ws in players.values():
-                                await p_ws.send(payload)
+                            for p_ws in list(players.values()):
+                                await safe_send(p_ws, payload)
                         elif target_id.isdigit() and int(target_id) in players:
                             # Send to a specific player
-                            await players[int(target_id)].send(payload)
+                            await safe_send(players[int(target_id)], payload)
     finally:
         matrix_connection = None
         print("LED Matrix disconnected.")
@@ -51,18 +59,18 @@ async def handle_player(websocket):
     try:
         # Notify matrix of a new connection
         if matrix_connection:
-            await matrix_connection.send(f"{my_id},CONNECT,0")
+            await safe_send(matrix_connection, f"{my_id},CONNECT,0")
 
         async for message in websocket:
             # Forward player requests using the PASS command
             if matrix_connection:
-                await matrix_connection.send(f"{my_id},PASS,{message}")
+                await safe_send(matrix_connection, f"{my_id},PASS,{message}")
     finally:
         # Clean up when they leave
         players.pop(my_id, None)
         # Notify matrix of disconnection
         if matrix_connection:
-            await matrix_connection.send(f"{my_id},DISCONNECT,0")
+            await safe_send(matrix_connection, f"{my_id},DISCONNECT,0")
         print(f"Player {my_id} disconnected.")
 
 async def middleman(websocket):
