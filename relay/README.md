@@ -18,7 +18,26 @@ python server.py
 The server listens on port 8765 on all interfaces.
 If `RELAY_TOKEN` is not set, anyone can connect as the LED Matrix and the server prints a warning (development only).
 
+## Bridge (runs on the Raspberry Pi)
+
+The C++ game does not connect to the relay itself. `bridge.py` does it for the game:
+it opens one connection to the relay (`/matrix`) and, for every player the relay announces,
+one normal local WebSocket to the game (`/ws`), like a phone on the local network.
+
+```bash
+export RELAY_TOKEN="the-same-secret-as-on-the-relay"
+python bridge.py --relay ws://RELAY:8765/matrix --game ws://localhost:8000/ws
+```
+
+If the relay connection drops, the bridge tries again every 3 seconds. If the relay answers 4000 (another Pi took over) or 4001 (wrong token), it stops.
+
 ## Test
+
+`test_bridge.py` runs the whole chain in one process (fake phones, relay, bridge, fake game) and prints PASS or FAIL for each step:
+
+```bash
+python test_bridge.py
+```
 
 `test_relay.py` starts a fake Pi and N fake phones, lets every phone vote, and prints how many connected, how many got an answer and a broadcast, and the round trip time.
 
@@ -81,7 +100,7 @@ The text is the normal game protocol (for example `1,0,1` for a vote).
 - [x] Newest Pi connection wins
 - [x] Token for the Pi connection
 - [x] Logging
-- [ ] Pi side: connect the game to the relay (planned: Python bridge)
+- [x] Pi side: `bridge.py` (tested with a fake game, not yet with the real game on the Pi)
 - [ ] Relay mode in the C++ program (Network)
 - [ ] TLS (`wss://`)
 - [ ] Serving the web page
