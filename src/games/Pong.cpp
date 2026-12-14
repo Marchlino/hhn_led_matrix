@@ -8,10 +8,20 @@
 #include "logger.h"
 
 
-Pong::Pong() {
+Pong::Pong( Config* conf ) {
+
+    float ball_radius = std::stof(conf->get("pong_ball_radius"));
+    float paddle_size = std::stof(conf->get("pong_paddle_size"));
+
+    if ( paddle_size <= 0 || paddle_size > 1.)
+        paddle_size = 0.3;
+    if ( ball_radius <= 0 || ball_radius > 1. )
+        ball_radius = 0.01;
+
+    this->_paddle_size = paddle_size;
 
     this->_ball = new Pong_ball();
-    this->_ball->radius = 0.01;
+    this->_ball->radius = ball_radius;
     this->_ball->touched_by = nullptr;
     this->_ball->position.x = 0.5 - this->_ball->radius;
     this->_ball->position.y = 0.5 - this->_ball->radius;
@@ -76,7 +86,7 @@ bool Pong::_recalcPlayers() {
 
         this->_players[0]->border_1 = Vec2(0.2, 0.);
         this->_players[0]->border_2 = Vec2(0.2, 1.);
-        this->_players[0]->paddle = Vec2(0.1, 0.5);
+        this->_players[0]->paddle = Vec2(0.2, 0.5);
         this->_players[0]->normal = Vec2( 1.0, 0.0 );
 
     }
@@ -143,8 +153,8 @@ bool Pong::render(Image* img) {
         }
 
         Vec2 point = Vec2(
-            (player->border_1.x - player->border_2.x) * 0.1,
-            (player->border_1.y - player->border_2.y) * 0.1
+            (player->border_1.x - player->border_2.x) * this->_paddle_size,
+            (player->border_1.y - player->border_2.y) * this->_paddle_size
         );
 
         img->drawTriangle(
@@ -204,13 +214,30 @@ bool Pong::update() {
 
     }
 
+    // Walls: with 1 player the right, top and bottom borders bounce the ball,
+    // with 2 players only the top and bottom ones, otherwise there are none.
+    // The ball position is the top-left corner of its circle.
+    if ( this->_players.size() == 1 || this->_players.size() == 2 ) {
+
+        float diameter = this->_ball->radius * 2;
+        Vec2 next = this->_ball->position + this->_ball->direction;
+
+        if ( ( next.y < 0 && this->_ball->direction.y < 0 ) ||
+             ( next.y + diameter > 1 && this->_ball->direction.y > 0 ) )
+            this->_ball->direction.y *= -1;
+
+        if ( this->_players.size() == 1 && next.x + diameter > 1 && this->_ball->direction.x > 0 )
+            this->_ball->direction.x *= -1;
+
+    }
+
     Vec2 ball_next = this->_ball->position + ( this->_ball->direction );
 
     for ( Pong_player* player: this->_players ) {
 
         Vec2 half = Vec2(
-            (player->border_1.x - player->border_2.x) * 0.1,
-            (player->border_1.y - player->border_2.y) * 0.1
+            (player->border_1.x - player->border_2.x) * this->_paddle_size,
+            (player->border_1.y - player->border_2.y) * this->_paddle_size
         );
         Vec2 upper_paddle  = Vec2( player->paddle.x - half.x, player->paddle.y - half.y );
         Vec2 lower_paddle = Vec2( player->paddle.x + half.x, player->paddle.y + half.y );
@@ -222,7 +249,7 @@ bool Pong::update() {
             this->_ball->direction
         );
 
-        if ( distance( collision, player->paddle ) > 0.1 ) continue;
+        if ( distance( collision, player->paddle ) > this->_paddle_size ) continue;
         float side = (ball_next.x - collision.x) * player->normal.x + (ball_next.y - collision.y) * player->normal.y;
         if ( distance(this->_ball->position, collision) > this->_ball->radius && side > 0 ) continue;
 

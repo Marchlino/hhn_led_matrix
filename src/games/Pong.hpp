@@ -1,6 +1,7 @@
 #pragma once
 #include "Game.hpp"
 #include "../utils/geometry.hpp"
+#include "../utils/Config.hpp"
 
 /**
  * @struct Pong_player
@@ -52,6 +53,7 @@ private:
     std::vector<Pong_player*> _players;
     Pong_ball* _ball;
     Wave _wave;
+    float _paddle_size;
 
     int _getPlayerIndex(Player* );
 
@@ -63,7 +65,7 @@ private:
 
 public:
 
-    Pong();
+    Pong( Config* conf );
     ~Pong() = default;
     bool addPlayer(Player* ) override;
     bool removePlayer(Player* )override;

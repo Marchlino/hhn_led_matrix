@@ -25,6 +25,7 @@ target_sources( LED_Matrix
         src/games/MainMenu.cpp
         src/games/Pong.cpp
         src/games/SpaceAdventure.cpp
+        src/games/Territory.cpp
         src/display/Image.cpp
         src/display/drivers/Stdout.cpp
         src/display/drivers/Sdl.cpp

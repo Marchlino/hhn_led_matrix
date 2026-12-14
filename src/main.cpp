@@ -5,6 +5,7 @@
 #include "games/MainMenu.hpp"
 #include "games/Pong.hpp"
 #include "games/SpaceAdventure.hpp"
+#include "games/Territory.hpp"
 #include "display/Image.hpp"
 #include "display/Display.hpp"
 #include "display/drivers/Sdl.hpp"
@@ -38,7 +39,7 @@ int main( int argc, char** argv ) {
 
     logger( 0, "-- LED Matrix Start --" );
 
-    std::vector<Game*> games = { new Pong(), new SpaceAdventure() };
+    std::vector<Game*> games = { new Pong( conf ), new SpaceAdventure(), new Territory() };
 
     logger( 0, "- Loaded games" );
 
