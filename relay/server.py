@@ -1,5 +1,15 @@
 import asyncio
+import hmac
+import logging
+import os
 import websockets
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+log = logging.getLogger("relay")
+
+# Secret that the Pi must send to use /matrix. Set it before starting:
+#   export RELAY_TOKEN="choose-a-long-secret"
+RELAY_TOKEN = os.environ.get("RELAY_TOKEN", "")
 
 # Keep track of the connections
 matrix_connection = None
@@ -14,6 +24,14 @@ async def safe_send(ws, message):
     except websockets.exceptions.ConnectionClosed:
         return False
 
+def token_ok(websocket):
+    """True if the connection may act as the LED matrix."""
+    if not RELAY_TOKEN:
+        return True  # no token configured: open (development only)
+    request = getattr(websocket, "request", None)
+    given = request.headers.get("X-Relay-Token", "") if request else ""
+    return hmac.compare_digest(given, RELAY_TOKEN)
+
 async def drop_all_players(reason):
     """Close every player connection, so their phones reconnect and register again."""
     for p_ws in list(players.values()):
@@ -27,13 +45,13 @@ async def handle_matrix(websocket):
     old = matrix_connection
     if old is not None:
         matrix_connection = None
-        print("A new LED Matrix connected, replacing the old connection.")
+        log.info("A new LED Matrix connected, replacing the old connection.")
         await old.close(code=4000, reason="replaced by a newer connection")
         # The new Pi does not know the old players, so they must register again
         await drop_all_players("LED matrix reconnected")
 
     matrix_connection = websocket
-    print("LED Matrix connected to the Middleman!")
+    log.info("LED Matrix connected to the Middleman!")
     
     try:
         async for message in websocket:
@@ -59,7 +77,7 @@ async def handle_matrix(websocket):
         if matrix_connection is websocket:
             matrix_connection = None
             await drop_all_players("LED matrix went offline")
-        print("LED Matrix disconnected.")
+        log.info("LED Matrix disconnected.")
 
 async def handle_player(websocket):
     """Handles connections from individual players' phones."""
@@ -74,7 +92,7 @@ async def handle_player(websocket):
     next_player_id += 1
     
     players[my_id] = websocket
-    print(f"Player {my_id} connected!")
+    log.info(f"Player {my_id} connected!")
 
     try:
         # Notify matrix of a new connection
@@ -93,20 +111,27 @@ async def handle_player(websocket):
         # Notify matrix of disconnection
         if matrix_connection:
             await safe_send(matrix_connection, f"{my_id},DISCONNECT,0")
-        print(f"Player {my_id} disconnected.")
+        log.info(f"Player {my_id} disconnected.")
 
 async def middleman(websocket):
     """Routes the connection to the right place."""
     path = getattr(websocket, "request", None)
     route = path.path if path else getattr(websocket, "path", "/")
+    route = route.split("?")[0]
     
     if route == "/matrix":
+        if not token_ok(websocket):
+            log.warning("Rejected a /matrix connection: wrong or missing token")
+            await websocket.close(code=4001, reason="bad token")
+            return
         await handle_matrix(websocket)
     else:
         await handle_player(websocket)
 
 async def start_server():
-    print("Middleman Server starting on port 8765...")
+    if not RELAY_TOKEN:
+        log.warning("RELAY_TOKEN is not set: anyone can connect as the LED matrix!")
+    log.info("Middleman Server starting on port 8765...")
     async with websockets.serve(middleman, "0.0.0.0", 8765):
         await asyncio.Future()  # run forever
 
