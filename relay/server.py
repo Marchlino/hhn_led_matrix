@@ -14,9 +14,24 @@ async def safe_send(ws, message):
     except websockets.exceptions.ConnectionClosed:
         return False
 
+async def drop_all_players(reason):
+    """Close every player connection, so their phones reconnect and register again."""
+    for p_ws in list(players.values()):
+        await p_ws.close(code=1013, reason=reason)
+
 async def handle_matrix(websocket):
     """Handles the single connection from the LED Matrix."""
     global matrix_connection
+
+    # The newest Pi connection wins: close the old one first
+    old = matrix_connection
+    if old is not None:
+        matrix_connection = None
+        print("A new LED Matrix connected, replacing the old connection.")
+        await old.close(code=4000, reason="replaced by a newer connection")
+        # The new Pi does not know the old players, so they must register again
+        await drop_all_players("LED matrix reconnected")
+
     matrix_connection = websocket
     print("LED Matrix connected to the Middleman!")
     
@@ -37,8 +52,13 @@ async def handle_matrix(websocket):
                         elif target_id.isdigit() and int(target_id) in players:
                             # Send to a specific player
                             await safe_send(players[int(target_id)], payload)
+    except websockets.exceptions.ConnectionClosed:
+        pass  # a connection that closes with a special code is normal, not an error
     finally:
-        matrix_connection = None
+        # Only clear it if this is still the current Pi (an old one may close late)
+        if matrix_connection is websocket:
+            matrix_connection = None
+            await drop_all_players("LED matrix went offline")
         print("LED Matrix disconnected.")
 
 async def handle_player(websocket):
@@ -65,6 +85,8 @@ async def handle_player(websocket):
             # Forward player requests using the PASS command
             if matrix_connection:
                 await safe_send(matrix_connection, f"{my_id},PASS,{message}")
+    except websockets.exceptions.ConnectionClosed:
+        pass  # a phone that drops its connection is normal, not an error
     finally:
         # Clean up when they leave
         players.pop(my_id, None)
